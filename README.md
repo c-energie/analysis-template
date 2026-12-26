@@ -503,6 +503,19 @@ The last one catches the quiet failure: a figure can be regenerated perfectly an
 invisible in the PDF because its `\begin{figure}` block was never written or is still
 commented out.
 
+The check runs **per analysis, over all its target documents**: `--snapshot` records this
+analysis's own figures in each, keyed by document (`{"documents": {"thesis": {...}}}`, each
+path relative to its document), and the default check compares every one. A baseline from
+before it was keyed by document is still read, as the baseline of the only target.
+`--figures` reports over a document's whole manifest — every analysis feeding it — and
+`--prune` also drops a stale entry another analysis owns, which is what releases its name.
+
+In [no-document mode](#no-document-yet) `--snapshot` and the default check run against
+`outputs/`, and the baseline records `"target": "local"`. Checking a local baseline once
+a document is configured, or a document's baseline with none, fails with the reason
+rather than passing; re-snapshot after the move. `--figures` says there is no document
+and exits 0.
+
 Whether a test passes can depend on where the checkout sits — #32's two tests passed
 un-nested and failed only inside a host document — so the suite can also be run in each
 layout a checkout ends up in. `--layout` copies the checkout (its tracked and unignored
@@ -521,19 +534,6 @@ directory is touched, and `DOC_REPO`, `DOC_ENV`, `FIGURES_HTML_DIR` and `FIGURES
 are not passed through, so the layout is the only thing naming a document. CI
 (`.github/workflows/tests.yml`) runs all three on Ubuntu and Windows with every extra
 installed, kaleido's Chrome included.
-
-The check runs **per analysis, over all its target documents**: `--snapshot` records this
-analysis's own figures in each, keyed by document (`{"documents": {"thesis": {...}}}`, each
-path relative to its document), and the default check compares every one. A baseline from
-before it was keyed by document is still read, as the baseline of the only target.
-`--figures` reports over a document's whole manifest — every analysis feeding it — and
-`--prune` also drops a stale entry another analysis owns, which is what releases its name.
-
-In [no-document mode](#no-document-yet) `--snapshot` and the default check run against
-`outputs/`, and the baseline records `"target": "local"`. Checking a local baseline once
-a document is configured, or a document's baseline with none, fails with the reason
-rather than passing; re-snapshot after the move. `--figures` says there is no document
-and exits 0.
 
 ## Conventions that fail silently
 
