@@ -350,6 +350,31 @@ settings file, with one line per section next to `\graphicspath`:
 `save_value` never edits the preamble: when that line is missing it warns, giving the exact
 line to add. Never edit a `values.tex` by hand — the next save rewrites it.
 
+### Figure captions
+
+A figure's `\begin{figure}` block is appended once and then is the author's, so a caption
+written into it would never change again. `save_fig`'s `caption=` goes into the section's
+`captions.tex` instead, one tagged block per figure stem, replaced on every save, and the
+appended block pulls it in:
+
+```latex
+\caption{\ExecuteMetaData[Sections/Example/captions.tex]{example_scatter}}
+\label{Fig: example_scatter}
+```
+
+Edit `caption=` and re-run, and the document's caption follows. It needs no preamble line:
+`\ExecuteMetaData` reads the file by its path from the document root, as for tables, and
+the publishing engine resolves it the same way. The `\label` stays in the prose.
+
+A figure placed before this, with its caption written into the block, keeps it, and
+`captions.tex` is not written for it. To move one over, set its `caption=` in the notebook
+to the wording in the prose, replace its `\caption{...}` line with the `\ExecuteMetaData`
+form above, and re-run. Never edit a `captions.tex` by hand.
+
+Only the caption updates. Placement, width and `\label` are written once; a `label=` that
+differs from the `\label` the prose already gives the figure raises before anything is
+written, since labels are never changed.
+
 ### Starting a notebook
 
 ```bash
@@ -509,6 +534,9 @@ These are the ones worth knowing before you lose an afternoon.
   block is gated on the document not already referencing the figure — commented blocks
   count — so re-running never duplicates one, and an ambiguous target raises rather than
   guessing.
+- **A figure's caption updates only if its block pulls it from `captions.tex`.** A block
+  with a written-in `\caption` keeps it whatever `caption=` says
+  ([Figure captions](#figure-captions)).
 
 ## Architecture
 

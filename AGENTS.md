@@ -101,6 +101,13 @@ not prompt.
   rendered is the normal state, not a bug to fix: do not uncomment blocks, and do not
   hand-write `\begin{figure}` environments. Appending is gated on the section not already
   referencing the figure — and commented blocks count — so re-saving never duplicates one.
+- **A caption is in the block or in `captions.tex`, never both.** A new block's caption is
+  `\caption{\ExecuteMetaData[Sections/<section>/captions.tex]{<stem>}}`, rewritten from
+  `caption=` on every save. A block with a written-in caption is left alone and
+  `captions.tex` is not written for it: do not convert such blocks unasked, since the
+  notebook's `caption=` may not match the prose. Never edit `captions.tex` by hand. A
+  `label=` that differs from the prose's `\label` raises; labels are never changed, so
+  pass the prose's label rather than editing the block.
 - **A save that appears to do nothing is usually the config.** `figures_config.toml` gates
   every figure and table name that goes through `notebook_savers()`; a name switched off
   returns `None` without writing. Check the config before debugging the saver.
