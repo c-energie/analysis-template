@@ -155,6 +155,15 @@ save_fig(fig, "ptg_scatter.png")                         # thesis and paper
 save_fig(fig, "ptg_detail.png", documents=["paper"])     # paper only
 ```
 
+A notebook that feeds only some of the targets names them once instead, and every saver
+`notebook_savers` returns defaults to it; a call's own `documents=` still overrides it
+(`documents=None` on a call writes to every target again):
+
+```python
+save_fig, save_table = notebook_savers(section=SECTION, notebook=NOTEBOOK, tex=TEX,
+                                       documents=["paper"])
+```
+
 A name in `documents=` that is not a target raises: it narrows, never adds. Every chosen
 target is checked before anything is written, so a save that cannot land in all of them —
 one lacks the section, has several `.tex` files and no `tex=`, or another analysis owns

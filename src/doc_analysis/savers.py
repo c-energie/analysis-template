@@ -8,6 +8,8 @@ Here the pair is built once and bound to the notebook's section, so a cell still
     save_fig(fig, "coverage_detail.png", documents=["paper"])   # one target only
 
 and whether that writes anything is decided by figures_config.toml (see figure_config).
+A notebook that feeds only some of its analysis's documents passes documents= to
+notebook_savers once instead, and every call defaults to it.
 
 Section, notebook and tex stay declared at the top of the notebook: they say where a
 figure belongs, which is part of what the notebook *is*, whereas the config says whether
@@ -27,7 +29,7 @@ from doc_analysis.save_value import check_value_name, save_document_value
 
 
 def notebook_savers(section=None, notebook=None, tex=None, config_section=None,
-                    config_path=None, chapter=None, values=False):
+                    config_path=None, chapter=None, values=False, documents=None):
     """Return (save_fig, save_table) bound to one notebook's section.
 
     values=True returns (save_fig, save_table, save_value) instead. It is opt-in so that
@@ -46,6 +48,14 @@ def notebook_savers(section=None, notebook=None, tex=None, config_section=None,
     workspace analysis attached to several — and takes documents=["<name>", ...] to
     narrow one call to a subset of them (see save_document_figure). A call without it
     behaves exactly as it always has.
+
+    documents= here is the same choice made once for the whole notebook: it becomes the
+    default of every saver returned, so a notebook that feeds only one of its analysis's
+    documents names it at the top instead of on every call. Without it, nothing changes.
+    A per-call documents= overrides it — documents=None on a call writes to every target
+    again. It narrows exactly as the per-call argument does and is checked at the first
+    save, not here: resolving the targets now would make the setup cell fail for a
+    misconfiguration only a save needs to report.
 
     chapter= is the pre-rename spelling of section=; it still works and warns. The old
     `section=` argument — which meant the config table, not the document division — is
@@ -75,6 +85,7 @@ def notebook_savers(section=None, notebook=None, tex=None, config_section=None,
         if not is_enabled(config_section, name, FIGURES, path=config_path):
             return None
         kwargs.setdefault("tex", tex)
+        kwargs.setdefault("documents", documents)
         return save_document_figure(name, fig=fig, section=section, notebook=notebook,
                                   hover_fields=hover_fields, **kwargs)
 
@@ -84,6 +95,7 @@ def notebook_savers(section=None, notebook=None, tex=None, config_section=None,
         if not is_enabled(config_section, name, TABLES, path=config_path):
             return None
         kwargs.setdefault("tex", tex)
+        kwargs.setdefault("documents", documents)
         return save_document_table(df, name, caption=caption, section=section,
                                    notebook=notebook, **kwargs)
 
@@ -95,6 +107,7 @@ def notebook_savers(section=None, notebook=None, tex=None, config_section=None,
         if not is_enabled(config_section, name, VALUES, path=config_path):
             return None
         kwargs.setdefault("tex", tex)
+        kwargs.setdefault("documents", documents)
         return save_document_value(name, value, section=section, notebook=notebook,
                                    **kwargs)
 
