@@ -309,6 +309,51 @@ def test_documents_narrows_the_save_to_a_subset(ws):
                                        "Val: ptgCount"}
 
 
+def test_notebook_savers_documents_is_the_default_target_of_every_saver(ws):
+    """A notebook in an analysis feeding two documents names its one at notebook_savers.
+
+    Without the notebook-wide default every save targeted both, and one whose section
+    exists only in the paper failed, so every call in the notebook had to be edited.
+    """
+    (ws.thesis / "Sections" / SECTION / "ptg.tex").unlink()
+    (ws.thesis / "Sections" / SECTION).rmdir()
+    save_fig, save_table, save_value = notebook_savers(
+        section=SECTION, notebook="ptg.ipynb",
+        config_path=ws.validation / "figures_config.toml", values=True,
+        documents=["paper"])
+    assert save_fig(FakeMatplotlibFigure(), "ptg_scatter.png") == figure(ws.paper)
+    save_table(pd.DataFrame({"a": [1.0]}), "ptg_summary")
+    save_value(1, "ptg_count", decimals=0)
+    assert not (ws.thesis / "Sections" / SECTION).exists()
+    assert not (ws.thesis / MANIFEST_NAME).exists()
+    assert set(manifest(ws.paper)) == {"Fig: ptg_scatter", "Tab: ptg_summary",
+                                       "Val: ptgCount"}
+
+
+def test_a_per_call_documents_overrides_the_notebook_default(ws):
+    """The notebook-wide documents= is a default: a call naming its own wins, and
+    documents=None on a call goes back to every target."""
+    save_fig, _ = notebook_savers(section=SECTION, notebook="ptg.ipynb",
+                                  config_path=ws.validation / "figures_config.toml",
+                                  documents="paper")
+    assert save_fig(FakeMatplotlibFigure(), "ptg_thesis.png",
+                    documents=["thesis"]) == figure(ws.thesis, "ptg_thesis.png")
+    assert not figure(ws.paper, "ptg_thesis.png").exists()
+    assert save_fig(FakeMatplotlibFigure(), "ptg_both.png", documents=None) == [
+        figure(ws.thesis, "ptg_both.png"), figure(ws.paper, "ptg_both.png")]
+
+
+def test_a_notebook_default_naming_no_target_raises_at_the_save(ws):
+    """The notebook-wide documents= narrows like the per-call one: it cannot add a
+    document, and the save fails rather than writing anywhere."""
+    save_fig, _ = notebook_savers(section=SECTION, notebook="ptg.ipynb",
+                                  config_path=ws.validation / "figures_config.toml",
+                                  documents=["survey-doc"])
+    with pytest.raises(ValueError, match="documents="):
+        save_fig(FakeMatplotlibFigure(), "ptg_scatter.png")
+    assert not figure(ws.thesis).exists() and not figure(ws.paper).exists()
+
+
 @pytest.mark.parametrize("documents", [["survey-doc"], ["thesis", "elsewhere"], []])
 def test_documents_naming_anything_but_a_target_raises_and_writes_nothing(ws, documents):
     """documents= narrows; it can never add a document the workspace does not list."""

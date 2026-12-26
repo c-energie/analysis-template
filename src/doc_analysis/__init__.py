@@ -32,6 +32,7 @@ from doc_analysis.style import CATEGORICAL, DIVERGING
 from doc_analysis.save_figure import (
     add_commented_figure_to_tex,
     chapters_dir,
+    find_caption_reference,
     find_figure_reference,
     save_document_figure,
     sections_dir,
@@ -65,6 +66,7 @@ __all__ = [
     "CATEGORICAL",
     "DIVERGING",
     "add_commented_figure_to_tex",
+    "find_caption_reference",
     "find_figure_reference",
     "save_document_figure",
     "sections_dir",

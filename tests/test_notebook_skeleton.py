@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from doc_analysis import notebook_savers
+from doc_analysis import env, notebook_savers
 from doc_analysis.notebook_skeleton import main
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "notebooks" / "_template.ipynb"
@@ -26,7 +26,10 @@ def repo(tmp_path, monkeypatch):
     (document / "Sections" / "Results" / "tables.tex").write_text("", encoding="utf-8")
     (document / "Sections" / "Results" / "values.tex").write_text("", encoding="utf-8")
     monkeypatch.setenv("DOC_REPO", str(document))
+    # The structure is read before DOC_REPO, from the cwd and then the recorded checkout:
+    # left at the real checkout, a host layout.toml above it refuses this DOC_REPO (#32).
     monkeypatch.chdir(analysis)
+    monkeypatch.setitem(env.LAST_SEARCH, "fallback", None)
     return analysis
 
 

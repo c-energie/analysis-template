@@ -94,11 +94,14 @@ def __getattr__(name):
 # Artifact sub-directories (figures/tables) are save targets, not sections to descend into.
 ARTIFACT_DIRNAMES = (FIGURES_DIRNAME,)
 
-# The .tex libraries save_table and save_value write into a section. Generated, so never a
-# target for a commented reference: counting them as candidates would make a one-file
-# section look ambiguous as soon as its first table or value was saved, and every later
-# save with tex=None would raise.
-GENERATED_TEX_NAMES = ("tables.tex", "values.tex")
+# The library save_document_figure writes figure captions into, one tagged block each.
+CAPTIONS_NAME = "captions.tex"
+
+# The .tex libraries the savers write into a section. Generated, so never a target for a
+# commented reference: counting them as candidates would make a one-file section look
+# ambiguous as soon as its first table, value or caption was saved, and every later save
+# with tex=None would raise.
+GENERATED_TEX_NAMES = ("tables.tex", "values.tex", CAPTIONS_NAME)
 
 
 class TargetDocument(NamedTuple):
@@ -624,8 +627,15 @@ def _end_document_offset(text):
     return matches[-1].start() if matches else None
 
 
-def _build_figure_block(figure_name, caption, label):
-    """Return the (uncommented) LaTeX figure environment referencing figure_name."""
+def _build_figure_block(figure_name, caption, label, caption_library=None):
+    """Return the (uncommented) LaTeX figure environment referencing figure_name.
+
+    With caption_library (the captions.tex path as the prose must spell it) the caption
+    is pulled from that library by the figure's stem instead of written in, so re-saving
+    the figure can change it.
+    """
+    if caption_library is not None:
+        caption = f"\\ExecuteMetaData[{caption_library}]{{{Path(figure_name).stem}}}"
     return (
         "\\begin{figure}[H]\n"
         "    \\centering\n"
@@ -698,8 +708,76 @@ def find_figure_reference(section_dir, figure_name, label=None):
     return figure_reference_state(section_dir, figure_name, label)[1]
 
 
+def _prose_tex_files(section_dir):
+    """Every .tex under the Sections tree (see search_root) but the generated libraries."""
+    return [p for p in sorted(search_root(section_dir).rglob("*.tex"))
+            if p.name not in GENERATED_TEX_NAMES]
+
+
+def _uncommented(text):
+    """text with each line's leading % signs dropped, so a commented block reads as live."""
+    return "\n".join(re.sub(r"^[ \t]*%+", "", line) for line in text.splitlines())
+
+
+def find_caption_reference(section_dir, figure_name):
+    """The .tex file whose block for figure_name takes its caption from captions.tex, or None.
+
+    That is the \\ExecuteMetaData[.../captions.tex]{<stem>} a new figure's block is
+    appended with, commented or live. A figure whose block has it gets its caption
+    rewritten on every save; one whose block still has a written-in caption is left
+    alone, which is what lets figures move over to the library one at a time.
+    """
+    stem = Path(figure_name).stem
+    pattern = re.compile(r"\\ExecuteMetaData\s*\[[^\]]*" + re.escape(CAPTIONS_NAME)
+                         + r"\s*\]\s*\{\s*" + re.escape(stem) + r"\s*\}")
+    for tex_path in _prose_tex_files(section_dir):
+        if pattern.search(tex_path.read_text(encoding="utf-8", errors="replace")):
+            return tex_path
+    return None
+
+
+_FIGURE_ENV_RE = re.compile(r"\\begin\{figure\*?\}(.*?)\\end\{figure\*?\}", re.DOTALL)
+_FIGURE_LABEL_RE = re.compile(r"\\label\{\s*Fig:\s*([^}]*?)\s*\}")
+
+
+def figure_labels(section_dir, figure_name):
+    """[(tex_path, label)] for each \\label{Fig: ...} in a figure block that shows figure_name.
+
+    Commented blocks count, as they do for the append gate.
+    """
+    include = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{\s*"
+                         + re.escape(Path(figure_name).stem) + r"(?:\.\w+)?\s*\}")
+    found = []
+    for tex_path in _prose_tex_files(section_dir):
+        text = _uncommented(tex_path.read_text(encoding="utf-8", errors="replace"))
+        for env in _FIGURE_ENV_RE.findall(text):
+            if include.search(env):
+                found.extend((tex_path, label) for label in _FIGURE_LABEL_RE.findall(env))
+    return found
+
+
+def _check_labels(plan, figure_name, label):
+    """Raise before any write when the prose already labels figure_name differently.
+
+    The append gate finds a block by its filename too, so a changed label= used to append
+    nothing, keep the old \\label in the prose and record the figure under a second
+    manifest key: the document and its manifest disagreed, with no error.
+    """
+    label = label if label is not None else Path(figure_name).stem
+    for target in plan.targets:
+        for tex_path, found in figure_labels(target.section_dir, figure_name):
+            if found != label:
+                where = (_document_relative(target, tex_path)
+                         if target.document is not None else tex_path)
+                raise ValueError(
+                    f"Figure {figure_name!r} is labelled 'Fig: {found}' in "
+                    f"{where}, but this save gives it "
+                    f"label {label!r}. Labels are never changed: \\ref, \\cref and the "
+                    f"manifest all key on them. Pass label={found!r}.")
+
+
 def add_commented_figure_to_tex(figure_name, section_dir, caption=None, label=None,
-                                tex=True):
+                                tex=True, caption_library=None):
     """Append a commented-out \\begin{figure} block for figure_name, if it has none yet.
 
     The append is gated on the figure not already being referenced anywhere in the
@@ -707,6 +785,8 @@ def add_commented_figure_to_tex(figure_name, section_dir, caption=None, label=No
     block that lives in another section's .tex — so re-saving a figure never accumulates
     duplicate blocks and tex can safely default to True. caption defaults to a TODO
     placeholder and label to the figure name stem, producing a \\label{Fig: <stem>}.
+    caption_library, a captions.tex path, makes the block pull its caption from there
+    (see _build_figure_block) and caption is then ignored.
 
     tex=True (or None) appends only when the figure is unreferenced, choosing the
     section's sole .tex file and raising if there are several; tex='<name>.tex' names the
@@ -724,7 +804,7 @@ def add_commented_figure_to_tex(figure_name, section_dir, caption=None, label=No
               f"no block appended.")
         return None
 
-    block = _build_figure_block(figure_name, caption, label)
+    block = _build_figure_block(figure_name, caption, label, caption_library)
     return _append_commented_block(section_dir, block,
                                    tex_name=None if tex is True else tex)
 
@@ -974,6 +1054,16 @@ def save_document_figure(name, fig=None, caption=None, label=None, *, section=No
     section directory; tex names that file explicitly (no prompt) and tex=False skips
     the append.
 
+    The caption goes into the section's captions.tex, tagged by the figure's stem and
+    replaced on every save, and the appended block pulls it in with
+    \\caption{\\ExecuteMetaData[Sections/<section>/captions.tex]{<stem>}}. So editing
+    caption= and re-running updates the document. A figure whose block was placed with
+    a written-in caption keeps it, and captions.tex is not written for it, until that
+    \\caption line is changed to the \\ExecuteMetaData form by hand. The rest of the
+    block (placement, width, \\label) is written once and is the author's. A label=
+    that differs from the \\label the prose already gives the figure raises before
+    anything is written: labels are never changed.
+
     A relative section is written into **every** target document (`target_documents`)
     — one, for a nested analysis or $DOC_REPO; any number, for a workspace analysis.
     documents=["<name>", ...] narrows that to a subset; a name that is not a target
@@ -1028,6 +1118,7 @@ def save_document_figure(name, fig=None, caption=None, label=None, *, section=No
             plan, tex,
             lambda section_dir: find_figure_reference(section_dir, file_name,
                                                       label) is not None)
+        _check_labels(plan, file_name, label)
 
     # No document: one flat outputs/figures/, not one per section, because the bare
     # filename is the key everywhere downstream and a section tree would only invite two
@@ -1101,9 +1192,36 @@ def save_document_figure(name, fig=None, caption=None, label=None, *, section=No
     # the block is appended then, gated as always on the figure not being referenced.
     if plan is not None:
         for target, path in zip(plan.targets, save_paths):
+            library = _save_caption(target.section_dir, path.name, caption, label, tex)
             add_commented_figure_to_tex(path.name, target.section_dir, caption=caption,
-                                        label=label, tex=tex)
+                                        label=label, tex=tex, caption_library=library)
     return _single_or_list(save_paths)
+
+
+def _save_caption(section_dir, figure_name, caption, label, tex=True):
+    """Write figure_name's caption into the section's captions.tex, unless its block has its own.
+
+    A figure the prose does not reference yet, or whose block already pulls its caption
+    from captions.tex, gets its caption (re)written there under its stem, so re-running
+    the notebook updates it. A figure whose block still has a written-in \\caption keeps
+    it, untouched: those move over one at a time, by hand. Returns the captions.tex path
+    as the prose spells it, or None when the caption was left to the prose.
+    """
+    # Imported here: save_table builds on this module, so a top-level import is circular.
+    from doc_analysis.save_table import _library_reference_path, _write_tagged_block
+
+    # Silent: every figure placed before captions.tex existed takes this branch on every
+    # run, and a line each would bury the messages that matter. tex=False appends no
+    # block, so an unreferenced figure's entry would be one nothing pulls in: an orphan
+    # written into the author's document by a save that asked for no .tex change.
+    if find_caption_reference(section_dir, figure_name) is None and (
+            tex is False
+            or find_figure_reference(section_dir, figure_name, label) is not None):
+        return None
+    caption = caption if caption is not None else "TODO: caption"
+    _write_tagged_block(Path(section_dir) / CAPTIONS_NAME, Path(figure_name).stem, caption,
+                        kind="caption")
+    return _library_reference_path(section_dir, CAPTIONS_NAME)
 
 
 def _document_relative(target, path):

@@ -155,6 +155,15 @@ save_fig(fig, "ptg_scatter.png")                         # thesis and paper
 save_fig(fig, "ptg_detail.png", documents=["paper"])     # paper only
 ```
 
+A notebook that feeds only some of the targets names them once instead, and every saver
+`notebook_savers` returns defaults to it; a call's own `documents=` still overrides it
+(`documents=None` on a call writes to every target again):
+
+```python
+save_fig, save_table = notebook_savers(section=SECTION, notebook=NOTEBOOK, tex=TEX,
+                                       documents=["paper"])
+```
+
 A name in `documents=` that is not a target raises: it narrows, never adds. Every chosen
 target is checked before anything is written, so a save that cannot land in all of them —
 one lacks the section, has several `.tex` files and no `tex=`, or another analysis owns
@@ -341,6 +350,31 @@ settings file, with one line per section next to `\graphicspath`:
 `save_value` never edits the preamble: when that line is missing it warns, giving the exact
 line to add. Never edit a `values.tex` by hand — the next save rewrites it.
 
+### Figure captions
+
+A figure's `\begin{figure}` block is appended once and then is the author's, so a caption
+written into it would never change again. `save_fig`'s `caption=` goes into the section's
+`captions.tex` instead, one tagged block per figure stem, replaced on every save, and the
+appended block pulls it in:
+
+```latex
+\caption{\ExecuteMetaData[Sections/Example/captions.tex]{example_scatter}}
+\label{Fig: example_scatter}
+```
+
+Edit `caption=` and re-run, and the document's caption follows. It needs no preamble line:
+`\ExecuteMetaData` reads the file by its path from the document root, as for tables, and
+the publishing engine resolves it the same way. The `\label` stays in the prose.
+
+A figure placed before this, with its caption written into the block, keeps it, and
+`captions.tex` is not written for it. To move one over, set its `caption=` in the notebook
+to the wording in the prose, replace its `\caption{...}` line with the `\ExecuteMetaData`
+form above, and re-run. Never edit a `captions.tex` by hand.
+
+Only the caption updates. Placement, width and `\label` are written once; a `label=` that
+differs from the `\label` the prose already gives the figure raises before anything is
+written, since labels are never changed.
+
 ### Starting a notebook
 
 ```bash
@@ -482,6 +516,25 @@ a document is configured, or a document's baseline with none, fails with the rea
 rather than passing; re-snapshot after the move. `--figures` says there is no document
 and exits 0.
 
+Whether a test passes can depend on where the checkout sits — #32's two tests passed
+un-nested and failed only inside a host document — so the suite can also be run in each
+layout a checkout ends up in. `--layout` copies the checkout (its tracked and unignored
+files, so uncommitted edits count) into a pytest temp directory, builds the layout around
+the copy, and runs the whole suite there:
+
+```bash
+python -m pytest tests -q --layout standalone   # the checkout as cloned
+python -m pytest tests -q --layout nested       # nested in a writing-hosts-analysis host
+python -m pytest tests -q --layout member       # an analysis member of a workspace.json
+```
+
+Each should give the plain run's result; a failure in one layout only is a test reading
+the real checkout's surroundings instead of its own fixture. Nothing outside the temp
+directory is touched, and `DOC_REPO`, `DOC_ENV`, `FIGURES_HTML_DIR` and `FIGURES_CONFIG`
+are not passed through, so the layout is the only thing naming a document. CI
+(`.github/workflows/tests.yml`) runs all three on Ubuntu and Windows with every extra
+installed, kaleido's Chrome included.
+
 ## Conventions that fail silently
 
 These are the ones worth knowing before you lose an afternoon.
@@ -500,6 +553,9 @@ These are the ones worth knowing before you lose an afternoon.
   block is gated on the document not already referencing the figure — commented blocks
   count — so re-running never duplicates one, and an ambiguous target raises rather than
   guessing.
+- **A figure's caption updates only if its block pulls it from `captions.tex`.** A block
+  with a written-in `\caption` keeps it whatever `caption=` says
+  ([Figure captions](#figure-captions)).
 
 ## Architecture
 

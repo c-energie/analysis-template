@@ -1,0 +1,56 @@
+# The suite in every layout a checkout ends up in, on both OSes it is used on (#35).
+#
+# A test can pass or fail depending on where the checkout sits: #32's two tests passed
+# un-nested and failed only inside a host document. Each job runs the whole suite through
+# `--layout` (tests/conftest.py), which builds the layout around a copy of the checkout in
+# a pytest temp directory — the same command a developer runs, so a CI failure reproduces
+# locally. Windows is in the matrix because the people using this are, and several tests
+# have Windows-only history (#19, #28, #29).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: ${{ matrix.os }} / ${{ matrix.layout }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One failing layout must not cancel the others: which layouts fail is the finding.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        layout: [standalone, nested, member]
+    defaults:
+      run:
+        shell: bash
+    env:
+      # requires-python is >=3.11.4; one interpreter, since a version matrix is not the
+      # point of these jobs.
+      UV_PYTHON: "3.12"
+      # Every extra, so CI runs with the backends a real project installs — plotly and
+      # kaleido included — rather than only the bare install the stubs are written for.
+      # No uv.lock is committed (this is a template), so this resolves fresh each run.
+      EXTRAS: dev,plotly,matplotlib,notebooks,marimo,publish
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      # kaleido 1.x renders through a headless Chrome it does not ship. Fetched up front,
+      # into the user's data directory, so no save inside the run waits on a download.
+      - name: Install kaleido's headless Chrome
+        run: >-
+          uv run --no-project --with-editable ".[$EXTRAS]"
+          python -c "import kaleido; print(kaleido.get_chrome_sync())"
+
+      - name: Test suite, ${{ matrix.layout }} layout
+        run: >-
+          uv run --no-project --with-editable ".[$EXTRAS]"
+          python -m pytest tests -q --layout ${{ matrix.layout }}

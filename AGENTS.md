@@ -101,6 +101,13 @@ not prompt.
   rendered is the normal state, not a bug to fix: do not uncomment blocks, and do not
   hand-write `\begin{figure}` environments. Appending is gated on the section not already
   referencing the figure — and commented blocks count — so re-saving never duplicates one.
+- **A caption is in the block or in `captions.tex`, never both.** A new block's caption is
+  `\caption{\ExecuteMetaData[Sections/<section>/captions.tex]{<stem>}}`, rewritten from
+  `caption=` on every save. A block with a written-in caption is left alone and
+  `captions.tex` is not written for it: do not convert such blocks unasked, since the
+  notebook's `caption=` may not match the prose. Never edit `captions.tex` by hand. A
+  `label=` that differs from the prose's `\label` raises; labels are never changed, so
+  pass the prose's label rather than editing the block.
 - **A save that appears to do nothing is usually the config.** `figures_config.toml` gates
   every figure and table name that goes through `notebook_savers()`; a name switched off
   returns `None` without writing. Check the config before debugging the saver.
@@ -134,6 +141,12 @@ uv run python -m pytest tests -q     # not `uv run pytest` — the trampoline ca
   objects that duck-type only what it asks for, never a real plotly or matplotlib figure.
   A test that imports a backend makes every run wait on kaleido's headless Chrome
   download.
+- **A test must not read the checkout's surroundings.** The structure lookups start from
+  the cwd and the recorded checkout, so a test that sets `DOC_REPO` without
+  `monkeypatch.chdir(tmp_path)` and clearing `env.LAST_SEARCH["fallback"]` passes
+  un-nested and fails in a nested checkout (#32). `--layout standalone|nested|member`
+  runs the whole suite in a copy placed in that layout (README, *Checks*); run the
+  nested one after touching a structure lookup or a test that sets `DOC_REPO`.
 - **`src/` depends on nothing private and nothing document-specific.** Both backends are
   extras, probed with `find_spec`, and a missing one must raise an `ImportError` naming the
   extra. A project's own analysis stack goes in an extra and is imported from notebooks —
