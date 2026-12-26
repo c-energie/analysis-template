@@ -626,6 +626,31 @@ Three things that surprise people:
   So a publish driven from this repo writes state into the other one. That is
   counterintuitive, and losing `notion_manifest.json` duplicates an entire published wiki.
 
+## Codebooks
+
+A **Codebook** is what a coding run codes against: definitions, decision rules and worked
+examples in `codebook.md`, and the fields with their types in `schema.json`. Start one by
+copying `codebooks/_template/` to `codebooks/<name>/` and replacing every placeholder. The
+template ends with a "How to read the scores" box for maintainers reading a run's report;
+keep it.
+
+**Where a Codebook lives.** In the Corpus repo by default: a Codebook describes what the
+Corpus's Units say, and more than one Paper can use the codings. It lives **here**, in this
+Paper's analysis repo, only when the coding is specific to this Paper's question and no other
+Paper would use it. If a second Paper could use the codings, it belongs in the Corpus.
+
+**The contract is research-runner's.** Its coding tool is a Codebook's only reader, and its
+README ("`research-runner check-codebook`") is the authority on every key, field type and
+threshold; `research-runner check-codebook codebooks/<name>` says whether a Codebook holds.
+Versions are MAJOR.MINOR, as the template's front matter explains, and every change is a PR
+a maintainer approves.
+
+**The template is corpus-template's, byte for byte.** `tests/test_codebook_template.py`
+pins it to the contract's key lists — the same lists, and the same test, as
+corpus-template's — so a change to the contract, to either template or to either list is
+made in both repos and named in each PR. Nothing in `src/` reads a Codebook; `pyyaml` is in
+the `dev` extra for the test alone.
+
 ## Keep the tooling free of your data layer
 
 `doc_analysis` deliberately depends on nothing private. Add your analysis stack as an

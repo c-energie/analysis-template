@@ -45,7 +45,11 @@ marimo = ["marimo>=0.13"]
 # Backend-free on purpose: the tests stub the figure objects, so `pytest` runs on a bare
 # install and never waits for a Chrome download. (CI installs every extra anyway, to run
 # with the backends a real project has.)
-dev = ["pytest>=8"]
+#
+# pyyaml is for the Codebook test alone: it reads codebooks/_template/codebook.md's front
+# matter with BaseLoader, which keeps every scalar a string as research-runner's
+# failsafe-schema reader does. Test-only, so it stays out of the runtime set and src/.
+dev = ["pytest>=8", "pyyaml>=6"]
 
 # Publishing the document: corpus build, Notion sync, Quarto site. This is the Python
 # repo of the pair — the document repo goes to Overleaf and must stay pure LaTeX — so the

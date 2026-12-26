@@ -1,0 +1,33 @@
+{
+  "$comment": "The Codebook template's fields: one of each type research-runner knows (category, boolean, number, entity-id, text). Replace them with this Codebook's own, and describe each in codebook.md under the same name.",
+  "description": "What one coded Unit records. Replace this line.",
+  "fields": {
+    "example_category": {
+      "type": "category",
+      "required": true,
+      "values": ["value_a", "value_b", "unclear"],
+      "description": "A closed choice; every value is defined in codebook.md.",
+      "x-quality": { "min_alpha": 0.85 }
+    },
+    "example_flag": {
+      "type": "boolean",
+      "required": true,
+      "description": "True when the text says so."
+    },
+    "example_count": {
+      "type": "number",
+      "required": false,
+      "description": "A count or measure, in the unit codebook.md names."
+    },
+    "example_entity": {
+      "type": "entity-id",
+      "required": false,
+      "description": "An entity the text names, as prefix:<slug>."
+    },
+    "example_text": {
+      "type": "text",
+      "required": true,
+      "description": "Free text, spot-checked by a human and never gated."
+    }
+  }
+}
