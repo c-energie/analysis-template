@@ -141,6 +141,12 @@ uv run python -m pytest tests -q     # not `uv run pytest` — the trampoline ca
   objects that duck-type only what it asks for, never a real plotly or matplotlib figure.
   A test that imports a backend makes every run wait on kaleido's headless Chrome
   download.
+- **A test must not read the checkout's surroundings.** The structure lookups start from
+  the cwd and the recorded checkout, so a test that sets `DOC_REPO` without
+  `monkeypatch.chdir(tmp_path)` and clearing `env.LAST_SEARCH["fallback"]` passes
+  un-nested and fails in a nested checkout (#32). `--layout standalone|nested|member`
+  runs the whole suite in a copy placed in that layout (README, *Checks*); run the
+  nested one after touching a structure lookup or a test that sets `DOC_REPO`.
 - **`src/` depends on nothing private and nothing document-specific.** Both backends are
   extras, probed with `find_spec`, and a missing one must raise an `ImportError` naming the
   extra. A project's own analysis stack goes in an extra and is imported from notebooks —

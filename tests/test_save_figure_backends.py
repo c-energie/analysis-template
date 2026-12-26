@@ -3,7 +3,7 @@
 Plotly is the preferred backend and matplotlib the static-only fallback; the saver picks
 between them by looking at the figure object, so these tests hand it stubs rather than
 real figures. That is deliberate — it keeps `dev` free of either backend, so `pytest`
-runs on a bare install and CI never waits for kaleido's Chrome download. The stubs
+runs on a bare install and never waits for kaleido's Chrome download. The stubs
 duck-type exactly what `save_document_figure` asks of a figure and nothing more, which
 is also a readable statement of what that contract is.
 

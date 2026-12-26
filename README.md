@@ -503,6 +503,25 @@ The last one catches the quiet failure: a figure can be regenerated perfectly an
 invisible in the PDF because its `\begin{figure}` block was never written or is still
 commented out.
 
+Whether a test passes can depend on where the checkout sits — #32's two tests passed
+un-nested and failed only inside a host document — so the suite can also be run in each
+layout a checkout ends up in. `--layout` copies the checkout (its tracked and unignored
+files, so uncommitted edits count) into a pytest temp directory, builds the layout around
+the copy, and runs the whole suite there:
+
+```bash
+python -m pytest tests -q --layout standalone   # the checkout as cloned
+python -m pytest tests -q --layout nested       # nested in a writing-hosts-analysis host
+python -m pytest tests -q --layout member       # an analysis member of a workspace.json
+```
+
+Each should give the plain run's result; a failure in one layout only is a test reading
+the real checkout's surroundings instead of its own fixture. Nothing outside the temp
+directory is touched, and `DOC_REPO`, `DOC_ENV`, `FIGURES_HTML_DIR` and `FIGURES_CONFIG`
+are not passed through, so the layout is the only thing naming a document. CI
+(`.github/workflows/tests.yml`) runs all three on Ubuntu and Windows with every extra
+installed, kaleido's Chrome included.
+
 The check runs **per analysis, over all its target documents**: `--snapshot` records this
 analysis's own figures in each, keyed by document (`{"documents": {"thesis": {...}}}`, each
 path relative to its document), and the default check compares every one. A baseline from
