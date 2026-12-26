@@ -90,6 +90,19 @@ def test_the_library_is_never_a_target_for_a_block(section):
     assert "second" in (section / "example.tex").read_text(encoding="utf-8")
 
 
+def test_tex_false_writes_no_caption_for_an_unplaced_figure(section):
+    """tex=False appends no block, so a captions.tex entry would be an orphan nothing pulls in."""
+    save(section, "fresh.png", caption="Unplaced.", tex=False)
+    assert not (section / "captions.tex").exists()
+
+
+def test_tex_false_still_updates_a_library_caption(section):
+    """A block already pulling from captions.tex is updated whatever tex= says."""
+    save(section, "fresh.png", caption="First wording.")
+    save(section, "fresh.png", caption="Second wording.", tex=False)
+    assert captions(section) == "%<*fresh>\nSecond wording.\n%</fresh>\n"
+
+
 # --------------------------------------------------------------- phasing
 
 def test_hand_captioned_figure_is_left_alone(section):

@@ -1192,13 +1192,13 @@ def save_document_figure(name, fig=None, caption=None, label=None, *, section=No
     # the block is appended then, gated as always on the figure not being referenced.
     if plan is not None:
         for target, path in zip(plan.targets, save_paths):
-            library = _save_caption(target.section_dir, path.name, caption, label)
+            library = _save_caption(target.section_dir, path.name, caption, label, tex)
             add_commented_figure_to_tex(path.name, target.section_dir, caption=caption,
                                         label=label, tex=tex, caption_library=library)
     return _single_or_list(save_paths)
 
 
-def _save_caption(section_dir, figure_name, caption, label):
+def _save_caption(section_dir, figure_name, caption, label, tex=True):
     """Write figure_name's caption into the section's captions.tex, unless its block has its own.
 
     A figure the prose does not reference yet, or whose block already pulls its caption
@@ -1211,9 +1211,12 @@ def _save_caption(section_dir, figure_name, caption, label):
     from doc_analysis.save_table import _library_reference_path, _write_tagged_block
 
     # Silent: every figure placed before captions.tex existed takes this branch on every
-    # run, and a line each would bury the messages that matter.
-    if (find_caption_reference(section_dir, figure_name) is None
-            and find_figure_reference(section_dir, figure_name, label) is not None):
+    # run, and a line each would bury the messages that matter. tex=False appends no
+    # block, so an unreferenced figure's entry would be one nothing pulls in: an orphan
+    # written into the author's document by a save that asked for no .tex change.
+    if find_caption_reference(section_dir, figure_name) is None and (
+            tex is False
+            or find_figure_reference(section_dir, figure_name, label) is not None):
         return None
     caption = caption if caption is not None else "TODO: caption"
     _write_tagged_block(Path(section_dir) / CAPTIONS_NAME, Path(figure_name).stem, caption,
